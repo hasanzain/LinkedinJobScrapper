@@ -1,6 +1,6 @@
 # KerjaRadar API: spesifikasi
 
-Status: **spesifikasi. Implementasi belum dimulai.**
+Status: **terimplementasi** (langkah 1–9 di §12). Uji end-to-end di Proxmox (§13) belum dijalankan.
 Tanggal: 2026-12-16.
 
 ## 1. Tujuan
@@ -81,12 +81,17 @@ CREATE TABLE searches (
 CREATE TABLE runs (
   id TEXT PRIMARY KEY, status TEXT NOT NULL, trigger TEXT NOT NULL,   -- api|adhoc
   callback_url TEXT, error TEXT,
+  callback_status TEXT, callback_attempts INTEGER NOT NULL DEFAULT 0, callback_error TEXT,
   created_at TEXT NOT NULL, started_at TEXT, finished_at TEXT
 );
 CREATE TABLE run_items (
   id TEXT PRIMARY KEY, run_id TEXT NOT NULL REFERENCES runs(id),
+  position INTEGER NOT NULL,                   -- urutan eksekusi
   search_id TEXT REFERENCES searches(id),      -- NULL untuk ad-hoc
-  search_url TEXT NOT NULL, status TEXT NOT NULL,
+  label TEXT NOT NULL DEFAULT '',              -- nama tampilan untuk ad-hoc
+  search_url TEXT NOT NULL, max_results INTEGER NOT NULL DEFAULT 10,
+  preferences_json TEXT NOT NULL DEFAULT '{}', -- snapshot preferensi saat run dibuat
+  status TEXT NOT NULL,
   found INTEGER NOT NULL DEFAULT 0, new INTEGER NOT NULL DEFAULT 0,
   error TEXT, started_at TEXT, finished_at TEXT
 );
@@ -96,7 +101,8 @@ CREATE TABLE jobs (
   location TEXT NOT NULL DEFAULT '', work_mode TEXT NOT NULL DEFAULT '',
   description TEXT NOT NULL DEFAULT '', salary_min REAL, posted_at TEXT,
   content_hash TEXT NOT NULL,
-  first_seen_at TEXT NOT NULL, last_seen_at TEXT NOT NULL
+  first_seen_at TEXT NOT NULL, first_seen_run_id TEXT NOT NULL,  -- keduanya ditulis sekali
+  last_seen_at TEXT NOT NULL
 );
 CREATE TABLE sightings (
   id TEXT PRIMARY KEY, job_id TEXT NOT NULL REFERENCES jobs(id),
@@ -111,7 +117,9 @@ CREATE TABLE session_state (
 );
 ```
 
-Migrasi skema berikutnya harus transaksional, menaikkan `schema_version`, dan mem-backup file DB sebelum berjalan.
+Migrasi skema berikutnya harus transaksional, menaikkan `schema_version`, dan mem-backup file DB sebelum berjalan (`kerjaradar.sqlite3.v<N>.<waktu>.bak`). Implementasinya ada di `MIGRATIONS` di `kerjaradar/store.py`. DB dengan versi skema lebih baru dari kode ditolak.
+
+Job baru di sebuah run ditentukan oleh `first_seen_run_id`: sighting bertanda `is_new` kalau job itu pertama kali dimasukkan di run yang sama. Data detail yang kosong di sighting berikutnya tidak menimpa deskripsi, mode kerja, atau gaji yang sudah tersimpan.
 
 ## 5. Status
 
@@ -130,8 +138,13 @@ Migrasi skema berikutnya harus transaksional, menaikkan `schema_version`, dan me
 | `failed` | Error lain. Pesan error disimpan |
 | `skipped` | Tidak dijalankan karena run berhenti lebih awal |
 | `interrupted` | Container restart saat run berjalan. Ditandai saat startup |
+| `cancelled` | Dibatalkan lewat `/api/runs/{id}/cancel`. Untuk run dan item yang sedang berjalan saat itu |
 
 Aturan: `needs_login` dan `challenge` menghentikan seluruh run. Error lain hanya menghentikan **item itu**, lalu run lanjut ke item berikutnya.
+
+Status akhir run: `completed` kalau semua item `completed`/`no_results`; `partial` kalau sebagian item `failed`/`timeout`; `failed` kalau tidak ada item yang berhasil atau browser gagal dibuka. Item `timeout` tetap menyimpan job yang sudah terkumpul sebelum batas waktu.
+
+Sebelum membuka halaman pencarian, runner memastikan profil punya cookie sesi LinkedIn (`li_at`; hanya nama cookie yang dibaca). Tanpa cookie itu item langsung `needs_login`, sehingga halaman guest tidak pernah di-scrape.
 
 **Status sesi:** `authenticated`, `needs_login`, `challenge`, `login_in_progress`, `unknown`.
 
@@ -212,7 +225,7 @@ Saat implementasi, verifikasi kode parameter ini terhadap LinkedIn yang sedang l
 
 | Method | Path | Fungsi |
 |---|---|---|
-| POST | `/api/runs` | Mulai run. Membalas **202** `{run}`. Membalas **409** `{error, active_run}` kalau masih ada run aktif. Membalas **429** kalau belum lewat `MIN_RUN_INTERVAL_MINUTES` sejak run terakhir |
+| POST | `/api/runs` | Mulai run. Membalas **202** `{run}`. Membalas **409** `{error, active_run}` kalau masih ada run aktif, atau `login_in_progress` kalau login manual sedang terbuka. Membalas **429** (dengan header `Retry-After`) kalau belum lewat `MIN_RUN_INTERVAL_MINUTES` sejak `started_at` run terakhir. Run yang berakhir `needs_login`, `challenge`, atau `interrupted` tidak dihitung |
 | GET | `/api/runs?limit=20` | Riwayat run |
 | GET | `/api/runs/{id}` | Detail run beserta `items[]` |
 | POST | `/api/runs/{id}/cancel` | Minta pembatalan. Item yang sedang berjalan dihentikan di checkpoint berikutnya |
@@ -228,7 +241,9 @@ Body `POST /api/runs`, pilih **salah satu** sumber:
 
 Field opsional `"callback_url": "<url>"`. Saat run selesai dengan status akhir apa pun, layanan mengirim `POST` ke URL itu dengan body ringkasan run (§6.6). Host tujuan harus ada di `CALLBACK_ALLOWED_HOSTS` untuk mencegah SSRF. Pengiriman dicoba ulang 3× dengan backoff, dan kegagalannya dicatat.
 
-Untuk `url`: hanya diterima kalau host-nya `www.linkedin.com` dan path diawali `/jobs/search`. Yang lain ditolak dengan 422.
+Untuk `url`: hanya diterima kalau skemanya `https`, host-nya `www.linkedin.com`, dan path diawali `/jobs/search`. Yang lain ditolak dengan 422. Parameter `start` (paginasi) dibuang.
+
+Tanpa body (atau `{}`), run memakai semua search aktif. Kalau tidak ada search aktif, atau jumlahnya melebihi `MAX_SEARCHES_PER_RUN`, permintaan ditolak dengan 422.
 
 Respons `GET /api/runs/{id}`:
 
@@ -301,7 +316,9 @@ Salin `scoring.py` dari jobradar (versi `score-v1`). Fungsi skornya murni dan de
 | gaji ≥ `salary_floor` | 0.10 | 0.5 kalau tidak diketahui |
 | kebaruan | 0.10 | |
 
-Kalau ada `hard_exclusions` yang cocok, skor menjadi 0 dengan alasan "Excluded". Preferensi diambil dari `search.preferences`. Untuk run ad-hoc dan `url`, pakai preferensi kosong (semua bernilai netral).
+Kalau ada `hard_exclusions` yang cocok, skor menjadi 0 dengan alasan "Excluded". Preferensi diambil dari `search.preferences` (snapshot saat run dibuat). Untuk run ad-hoc dan `url`, pakai preferensi kosong (semua bernilai netral).
+
+Perbedaan dari jobradar: kalau `preferred_roles` dan `related_roles` sama-sama kosong, fitur role bernilai 0.5 ("? Roles not configured"), bukan 0, supaya preferensi kosong benar-benar netral. `preferred_work_modes` memakai enum API (`onsite`/`remote`/`hybrid`) dan juga cocok dengan label LinkedIn berbahasa Indonesia (Di Kantor/Jarak Jauh/Hibrida).
 
 ## 8. Batas dan aturan keamanan
 
@@ -334,6 +351,7 @@ Aturan lain:
 | `DATA_DIR` | | `/data` | |
 | `TZ` | | `Asia/Jakarta` | Hanya untuk log. Data tetap disimpan dalam UTC |
 | `MAX_RESULTS`, `MAX_DETAIL_PAGES`, `SEARCH_TIMEOUT_SECONDS`, `MAX_SEARCHES_PER_RUN`, `MIN_RUN_INTERVAL_MINUTES` | | lihat §8 | |
+| `LOGIN_TIMEOUT_MINUTES` | | `15` | Browser login manual ditutup otomatis setelah selang ini, supaya run tidak terblokir selamanya |
 | `PLAYWRIGHT_VERSION` | | `1.55.0` | Tag image saat build |
 | `APP_VERSION` | | `dev` | Diisi `deploy/update.sh` dengan commit git pendek. Dikembalikan di `/health` sebagai `version`. Jangan diisi di `.env` |
 
@@ -369,6 +387,8 @@ KerjaRadarBrowser/
 │   ├── collector.py          # ekstraksi kartu + detail, batas waktu
 │   ├── scoring.py            # score-v1
 │   ├── runner.py             # antrean run serial, status, cancel
+│   ├── worker.py             # satu thread pemilik semua objek Playwright
+│   ├── services.py           # wiring store + worker + runner + session
 │   └── callbacks.py          # kirim callback + retry + allowlist
 ├── tests/
 │   └── fixtures/             # HTML LinkedIn yang disanitasi

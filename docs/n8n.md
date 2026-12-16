@@ -1,7 +1,7 @@
 # Flow n8n untuk KerjaRadar API
 
 Dokumen ini menjelaskan workflow n8n yang memanggil KerjaRadar API. Kontrak API lengkapnya ada di [SPEC.md](SPEC.md) §6.
-File workflow siap-import, `n8n/daily-digest.json` dan `n8n/adhoc-search.json`, dibuat di langkah 9 rencana implementasi.
+File workflow siap-import: `n8n/daily-digest.json` dan `n8n/adhoc-search.json`. Setelah import, isi node **Config** (`baseUrl`, `novncUrl`, dan untuk digest `emailTo`, `emailFrom`, `minScore`), lalu pilih credential **KerjaRadar API** di setiap node HTTP dan credential **SMTP** di setiap node Send Email. Kedua file belum diuji di instance n8n; kalau import menolak versi node, buat ulang node itu mengikuti tabel di bawah.
 
 ## Persiapan di n8n
 
@@ -58,6 +58,8 @@ Detail node:
 | Send Email | To `{{$('Config').item.json.emailTo}}`, Subject dan HTML dari node Code |
 
 Batas waktu Wait = `MAX_SEARCHES_PER_RUN × SEARCH_TIMEOUT_SECONDS` ditambah margin. Untuk 10 × 3 menit, nilai 40 menit sudah aman.
+
+`minScore`=60 hanya masuk akal kalau search punya `preferences`. Tanpa preferensi, semua fitur bernilai netral dan job baru mendapat skor 55, sehingga tidak ada yang lolos filter. Isi preferensi di setiap search, atau turunkan `minScore`.
 
 ### Alternatif tanpa callback (polling)
 

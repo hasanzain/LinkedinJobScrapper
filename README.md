@@ -2,8 +2,17 @@
 
 Layanan mandiri untuk container Proxmox. Fungsinya mencari lowongan LinkedIn berdasarkan **kata kunci dan lokasi** memakai sesi login manual, menyimpan dan memberi skor pada hasilnya, lalu menyediakan **HTTP API untuk n8n**.
 
-> Status: **spesifikasi. Implementasi belum dimulai.**
+> Status: **terimplementasi.** Uji end-to-end di Proxmox (SPEC §13) belum dijalankan.
 > Spesifikasi lengkap ada di [docs/SPEC.md](docs/SPEC.md), dan flow n8n di [docs/n8n.md](docs/n8n.md).
+
+## Pengembangan lokal
+
+```bash
+pip install -r requirements.txt playwright httpx
+python -m playwright install chromium
+python -m unittest discover -s tests -v
+API_KEY=dev DATA_DIR=./data python -m kerjaradar serve --port 8000   # buka http://localhost:8000/docs
+```
 
 ## Cara kerja singkat
 
@@ -17,7 +26,7 @@ n8n (jadwal/form) ──X-API-Key──► POST /api/runs ──► Chromium hea
 - **Run:** satu eksekusi scraping. Sumbernya bisa search tersimpan, pencarian ad-hoc, atau URL pencarian LinkedIn.
 - **Login:** dilakukan manual lewat **noVNC** (`http://<ip>:6080`), dipicu dari API `POST /api/session/login/start`, lalu `.../finish`.
 
-## Deploy di Proxmox (setelah implementasi selesai)
+## Deploy di Proxmox
 
 Kode disimpan di GitHub. VM menarik sendiri setiap commit baru, jadi setelah instalasi Anda cukup `git push`.
 

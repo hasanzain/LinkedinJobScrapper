@@ -1,0 +1,446 @@
+{
+  "name": "KerjaRadar: pencarian ad-hoc",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "KerjaRadar: cari lowongan",
+        "formDescription": "Pencarian satu kali di LinkedIn (maks 10 hasil).",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Kata kunci",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Lokasi"
+            },
+            {
+              "fieldLabel": "Diposting dalam",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "day"
+                  },
+                  {
+                    "option": "week"
+                  },
+                  {
+                    "option": "month"
+                  },
+                  {
+                    "option": "any"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e027e052-5ad7-422b-bc1c-56f253ceb05d",
+      "name": "Form pencarian",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "330d4c95-2ef1-477f-bda8-40d17fe6cac4"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fd96332b-eb6a-4471-9d35-442ea411e997",
+              "name": "baseUrl",
+              "type": "string",
+              "value": "http://192.168.1.50:8000"
+            },
+            {
+              "id": "943fbb8f-293e-47b6-80a8-6c57d7c56422",
+              "name": "novncUrl",
+              "type": "string",
+              "value": "http://192.168.1.50:6080/vnc.html"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b4a114b6-99d0-439e-89a0-753a5d5e48b3",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.baseUrl }}/api/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 30000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ adhoc: { keywords: $('Form pencarian').first().json['Kata kunci'], location: $('Form pencarian').first().json['Lokasi'] || '', posted_within: $('Form pencarian').first().json['Diposting dalam'] || 'week' }, callback_url: $execution.resumeUrl }) }}"
+      },
+      "id": "73fb8d3d-3807-42b7-9349-0cff36fb98f4",
+      "name": "Start run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "KerjaRadar API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a178e98c-d8e2-4ba5-b935-3678d2ebcb26",
+              "leftValue": "={{ $json.statusCode }}",
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              },
+              "rightValue": 202
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "48194254-3515-4914-adb4-292d7a4e4712",
+      "name": "Diterima?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "POST",
+        "limitWaitTime": true,
+        "limitType": "afterTimeInterval",
+        "resumeAmount": 10,
+        "resumeUnit": "minutes",
+        "options": {}
+      },
+      "id": "be07e2a8-7d26-42eb-8006-42f159b64e46",
+      "name": "Tunggu callback",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        200
+      ],
+      "webhookId": "ec643fbc-6923-4497-a951-326214fbc608"
+    },
+    {
+      "parameters": {
+        "jsCode": "const run = $json.body || {};\nif (!run.id) return [{ json: { ok: false, title: 'Belum selesai', message: 'Pencarian tidak selesai dalam 10 menit. Cek GET /api/runs.' } }];\nif (['completed', 'partial', 'no_results'].includes(run.status)) return [{ json: { ok: true, run_id: run.id } }];\nconst detail = (run.items || []).map(i => `${i.search_name}: ${i.status}${i.error ? ' — ' + i.error : ''}`).join('\\n');\nreturn [{ json: { ok: false, title: `Run ${run.status}`, message: `${run.error || ''}\\n${detail}`.trim() } }];"
+      },
+      "id": "e80ee135-926e-4742-a290-e8b61420ffc3",
+      "name": "Cek status run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "037b2bf0-cbb6-4340-aa9b-939b77455403",
+              "leftValue": "={{ $json.ok }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3b6cde5a-67c7-4874-8ef8-a13f94bf39e8",
+      "name": "Run berhasil?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Config').first().json.baseUrl }}/api/jobs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 30000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "run_id",
+              "value": "={{ $json.run_id }}"
+            },
+            {
+              "name": "min_score",
+              "value": "0"
+            },
+            {
+              "name": "limit",
+              "value": "10"
+            }
+          ]
+        }
+      },
+      "id": "99c5dca4-2546-4eae-9c89-6ee271a11079",
+      "name": "Ambil hasil",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        100
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "KerjaRadar API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const jobs = $json.body?.jobs || [];\nif (!jobs.length) return [{ json: { title: 'Tidak ada hasil', message: 'Pencarian selesai, tetapi tidak ada lowongan yang ditemukan.' } }];\nconst lines = jobs.map((j, i) => `${i + 1}. [${j.score}] ${j.title} — ${j.company} (${j.location}${j.work_mode ? ', ' + j.work_mode : ''})\\n   ${j.url}`);\nreturn [{ json: { title: `${jobs.length} lowongan ditemukan`, message: lines.join('\\n') } }];"
+      },
+      "id": "c72ae5df-9a61-4125-823f-5b927f2b185a",
+      "name": "Format hasil",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "={{ $json.title }}",
+        "completionMessage": "={{ $json.message }}",
+        "options": {}
+      },
+      "id": "add8dedd-7357-4615-9598-3a65147a4998",
+      "name": "Tampilkan hasil",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 1,
+      "position": [
+        1980,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "={{ $json.title }}",
+        "completionMessage": "={{ $json.message }}",
+        "options": {}
+      },
+      "id": "511189bb-61f0-47f7-b694-d0b2a9444a6a",
+      "name": "Tampilkan gagal",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 1,
+      "position": [
+        1540,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Belum bisa mencari",
+        "completionMessage": "=Scraping lain sedang berjalan atau baru saja selesai, coba lagi nanti. ({{ $json.statusCode ?? '-' }}: {{ $json.body?.error?.message ?? $json.error?.message ?? '' }})",
+        "options": {}
+      },
+      "id": "720035ab-09f7-41db-813f-9ec0fe8dc54b",
+      "name": "Tampilkan sibuk",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 1,
+      "position": [
+        880,
+        420
+      ]
+    }
+  ],
+  "connections": {
+    "Form pencarian": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Start run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start run": {
+      "main": [
+        [
+          {
+            "node": "Diterima?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Diterima?": {
+      "main": [
+        [
+          {
+            "node": "Tunggu callback",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Tampilkan sibuk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tunggu callback": {
+      "main": [
+        [
+          {
+            "node": "Cek status run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cek status run": {
+      "main": [
+        [
+          {
+            "node": "Run berhasil?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run berhasil?": {
+      "main": [
+        [
+          {
+            "node": "Ambil hasil",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Tampilkan gagal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ambil hasil": {
+      "main": [
+        [
+          {
+            "node": "Format hasil",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format hasil": {
+      "main": [
+        [
+          {
+            "node": "Tampilkan hasil",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Jakarta"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

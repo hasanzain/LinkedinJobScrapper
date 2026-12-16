@@ -1,0 +1,713 @@
+{
+  "name": "KerjaRadar: digest harian",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      },
+      "id": "095a0ea0-4461-4b11-866a-9ca2a433cf6a",
+      "name": "Jadwal 07:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "7800ecea-adc0-4aae-a9db-172b26809278",
+              "name": "baseUrl",
+              "type": "string",
+              "value": "http://192.168.1.50:8000"
+            },
+            {
+              "id": "4d121054-0738-4cc9-9892-16a0184c8df6",
+              "name": "novncUrl",
+              "type": "string",
+              "value": "http://192.168.1.50:6080/vnc.html"
+            },
+            {
+              "id": "77da33ab-c9ac-4adf-8c9e-d15674a9710c",
+              "name": "minScore",
+              "type": "number",
+              "value": 60
+            },
+            {
+              "id": "b54ac2cc-43d6-4854-8183-e72be1c5f275",
+              "name": "emailTo",
+              "type": "string",
+              "value": "anda@example.com"
+            },
+            {
+              "id": "58d53ad7-c491-4b90-8e11-ea711dafb3c8",
+              "name": "emailFrom",
+              "type": "string",
+              "value": "kerjaradar@example.com"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "353673f2-634e-42f3-aa9f-5849960bb651",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.baseUrl }}/api/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 30000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ callback_url: $execution.resumeUrl }) }}"
+      },
+      "id": "028ade98-cf4c-4a88-96b9-f4d43e953389",
+      "name": "Start run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "KerjaRadar API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "930196d1-d486-4d32-9db4-22b8c56e8c5e",
+                    "leftValue": "={{ $json.statusCode }}",
+                    "operator": {
+                      "type": "number",
+                      "operation": "equals"
+                    },
+                    "rightValue": 202
+                  }
+                ],
+                "combinator": "or"
+              },
+              "renameOutput": true,
+              "outputKey": "diterima"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "b6e03a26-2114-4544-8c20-17d852855534",
+                    "leftValue": "={{ $json.statusCode }}",
+                    "operator": {
+                      "type": "number",
+                      "operation": "equals"
+                    },
+                    "rightValue": 409
+                  }
+                ],
+                "combinator": "or"
+              },
+              "renameOutput": true,
+              "outputKey": "run lain aktif"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "de0dc5dd-c20c-478b-9286-99ccfcefb533",
+                    "leftValue": "={{ $json.statusCode }}",
+                    "operator": {
+                      "type": "number",
+                      "operation": "equals"
+                    },
+                    "rightValue": 429
+                  }
+                ],
+                "combinator": "or"
+              },
+              "renameOutput": true,
+              "outputKey": "terlalu cepat"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "lainnya"
+        }
+      },
+      "id": "6ff38967-3c11-42da-a09e-776404d27c7e",
+      "name": "Status start",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "POST",
+        "limitWaitTime": true,
+        "limitType": "afterTimeInterval",
+        "resumeAmount": 40,
+        "resumeUnit": "minutes",
+        "options": {}
+      },
+      "id": "b69f0a89-c841-4007-86d0-247a0a344728",
+      "name": "Tunggu callback",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        900,
+        120
+      ],
+      "webhookId": "fd043a78-d498-4cbb-b2f9-271f6faef480"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "e830620e-158d-4dcf-ae87-9603c0640eac",
+                    "leftValue": "={{ $json.body?.status }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "completed"
+                  },
+                  {
+                    "id": "8968ab27-5445-4f1a-a2e2-75939a0e99eb",
+                    "leftValue": "={{ $json.body?.status }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "partial"
+                  }
+                ],
+                "combinator": "or"
+              },
+              "renameOutput": true,
+              "outputKey": "selesai"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "5f4a72f6-4ed1-460f-b16c-0551b42862b3",
+                    "leftValue": "={{ $json.body?.status }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "needs_login"
+                  },
+                  {
+                    "id": "064ff447-cb78-43e1-9d96-6fd16bccbcd0",
+                    "leftValue": "={{ $json.body?.status }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "challenge"
+                  }
+                ],
+                "combinator": "or"
+              },
+              "renameOutput": true,
+              "outputKey": "login ulang"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "lainnya"
+        }
+      },
+      "id": "ed83f240-228c-473b-ab0f-1a8f24275105",
+      "name": "Status run",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1120,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Config').first().json.baseUrl }}/api/jobs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 30000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "run_id",
+              "value": "={{ $json.body.id }}"
+            },
+            {
+              "name": "only_new",
+              "value": "true"
+            },
+            {
+              "name": "min_score",
+              "value": "={{ $('Config').first().json.minScore }}"
+            },
+            {
+              "name": "limit",
+              "value": "20"
+            }
+          ]
+        }
+      },
+      "id": "1b72f6a7-4299-468a-b5ba-fb81f1246b16",
+      "name": "Ambil job baru",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1360,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "KerjaRadar API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0d5b690a-4034-4831-a625-14a78437020f",
+              "leftValue": "={{ $json.body?.count ?? 0 }}",
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              },
+              "rightValue": 0
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "bdb6d205-4c78-4615-bd57-95424d5d3788",
+      "name": "Ada job?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1580,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const jobs = $json.body?.jobs || [];\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\nconst rows = jobs.map(j => `\n  <tr>\n    <td style=\"text-align:center\"><b>${j.score}</b></td>\n    <td><a href=\"${esc(j.url)}\">${esc(j.title)}</a><br><small>${esc(j.company)}</small></td>\n    <td>${esc(j.location)}${j.work_mode ? ' · ' + esc(j.work_mode) : ''}</td>\n    <td><small>${(j.reasons || []).filter(r => r.startsWith('+')).slice(0, 3).map(r => esc(r.slice(2))).join('<br>')}</small></td>\n    <td><small>${esc(j.search_name)}</small></td>\n  </tr>`).join('');\nconst date = $now.setZone('Asia/Jakarta').toFormat('dd LLL yyyy');\nreturn [{ json: {\n  subject: `KerjaRadar: ${jobs.length} lowongan baru (${date})`,\n  html: `<table border=\"1\" cellpadding=\"6\" cellspacing=\"0\" style=\"border-collapse:collapse;font-family:sans-serif;font-size:13px\">\n    <tr><th>Skor</th><th>Posisi</th><th>Lokasi</th><th>Alasan</th><th>Search</th></tr>${rows}</table>`\n}}];"
+      },
+      "id": "3588411b-3e9d-4db8-af4b-9f5a3bcf48f7",
+      "name": "Susun HTML",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1800,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Config').first().json.emailFrom }}",
+        "toEmail": "={{ $('Config').first().json.emailTo }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {}
+      },
+      "id": "68a1d5b8-88e0-4258-83cc-29ffa38ec5bc",
+      "name": "Email digest",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2020,
+        -80
+      ],
+      "credentials": {
+        "smtp": {
+          "name": "SMTP"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "0a696dc1-f945-4a09-bd3d-6b37683fce11",
+      "name": "Tidak ada job baru",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1800,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Config').first().json.emailFrom }}",
+        "toEmail": "={{ $('Config').first().json.emailTo }}",
+        "subject": "KerjaRadar: sesi LinkedIn perlu login ulang",
+        "emailFormat": "html",
+        "html": "=<p>Sesi LinkedIn KerjaRadar perlu login ulang (status: <b>{{ $json.body.status }}</b>).</p>\n<ol>\n<li>Buka <a href=\"{{ $('Config').first().json.novncUrl }}\">{{ $('Config').first().json.novncUrl }}</a> dan masukkan password VNC.</li>\n<li>Jalankan workflow \"KerjaRadar login\" (Mulai), atau <code>curl -X POST -H \"X-API-Key: …\" {{ $('Config').first().json.baseUrl }}/api/session/login/start</code>.</li>\n<li>Login LinkedIn di jendela Chromium yang muncul di noVNC.</li>\n<li>Jalankan \"KerjaRadar login\" (Selesai), atau <code>POST /api/session/login/finish</code>, lalu pastikan status = authenticated.</li>\n</ol>",
+        "options": {}
+      },
+      "id": "c810bd50-5b47-472c-b2f9-208a4ee2e6a4",
+      "name": "Email login ulang",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1360,
+        160
+      ],
+      "credentials": {
+        "smtp": {
+          "name": "SMTP"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const run = $json.body || {};\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\nif (!run.id) {\n  return [{ json: {\n    subject: 'KerjaRadar: run tidak selesai dalam batas waktu',\n    html: '<p>Callback run tidak datang dalam 40 menit. Cek <code>GET /api/runs</code> dan log container.</p>'\n  }}];\n}\nconst items = (run.items || []).map(i =>\n  `<li><b>${esc(i.search_name)}</b>: ${esc(i.status)}${i.error ? ' — ' + esc(i.error) : ''}</li>`).join('');\nreturn [{ json: {\n  subject: `KerjaRadar: run ${run.status}`,\n  html: `<p>Run <code>${esc(run.id)}</code> selesai dengan status <b>${esc(run.status)}</b>.</p>\n    <p>${esc(run.error || '')}</p><ul>${items}</ul>`\n}}];"
+      },
+      "id": "4963a74d-0fc0-483f-b8ea-dd1b05513317",
+      "name": "Ringkas kegagalan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1360,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Config').first().json.emailFrom }}",
+        "toEmail": "={{ $('Config').first().json.emailTo }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {}
+      },
+      "id": "1171c97b-d239-48e1-9f0d-9627a58f6c17",
+      "name": "Email run gagal",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1580,
+        320
+      ],
+      "credentials": {
+        "smtp": {
+          "name": "SMTP"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Config').first().json.emailFrom }}",
+        "toEmail": "={{ $('Config').first().json.emailTo }}",
+        "subject": "KerjaRadar: run harian dilewati (run lain masih aktif)",
+        "emailFormat": "html",
+        "html": "=<p>POST /api/runs dibalas 409: {{ $json.body?.error?.message }}</p><p>Run aktif: <code>{{ $json.body?.active_run }}</code></p>",
+        "options": {}
+      },
+      "id": "d9206588-4b15-4282-8326-36a89e2b8818",
+      "name": "Email dilewati",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        900,
+        300
+      ],
+      "credentials": {
+        "smtp": {
+          "name": "SMTP"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "096572da-8b32-4c8a-ad2f-71ff9b689655",
+      "name": "Stop (jeda minimum)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        900,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Config').first().json.emailFrom }}",
+        "toEmail": "={{ $('Config').first().json.emailTo }}",
+        "subject": "KerjaRadar: server tidak bisa dihubungi",
+        "emailFormat": "html",
+        "html": "=<p>Gagal memanggil {{ $('Config').first().json.baseUrl }}/api/runs.</p><p>Status: {{ $json.statusCode ?? '-' }} {{ $json.error?.message ?? '' }}</p>",
+        "options": {}
+      },
+      "id": "48ad516e-bc53-4cb1-af3a-fc2c37546ebe",
+      "name": "Email server tidak terjangkau",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        900,
+        620
+      ],
+      "credentials": {
+        "smtp": {
+          "name": "SMTP"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Jadwal 07:00": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Start run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start run": {
+      "main": [
+        [
+          {
+            "node": "Status start",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Status start": {
+      "main": [
+        [
+          {
+            "node": "Tunggu callback",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Email dilewati",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop (jeda minimum)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Email server tidak terjangkau",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tunggu callback": {
+      "main": [
+        [
+          {
+            "node": "Status run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Status run": {
+      "main": [
+        [
+          {
+            "node": "Ambil job baru",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Email login ulang",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ringkas kegagalan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ambil job baru": {
+      "main": [
+        [
+          {
+            "node": "Ada job?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ada job?": {
+      "main": [
+        [
+          {
+            "node": "Susun HTML",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Tidak ada job baru",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Susun HTML": {
+      "main": [
+        [
+          {
+            "node": "Email digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ringkas kegagalan": {
+      "main": [
+        [
+          {
+            "node": "Email run gagal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Jakarta"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

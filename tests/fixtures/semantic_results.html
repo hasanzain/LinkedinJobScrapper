@@ -1,0 +1,56 @@
+<!doctype html>
+<!-- Sanitized copy of the current LinkedIn markup: role=button cards with componentkey, rendered late by script. -->
+<html><body>
+<div id="app">Loading...</div>
+<div id="detail"></div>
+<script>
+const details = {
+  "9001": {
+    mode: "Di Kantor",
+    desc: "Tentang pekerjaan ini\nMembangun layanan backend Python dan API terintegrasi untuk platform internal perusahaan. Gaji Rp 8,5 jt per bulan."
+  },
+  "9002": {
+    mode: "Hibrida",
+    desc: "Tentang pekerjaan ini\nMengembangkan dashboard analitik dan pipeline data."
+  },
+  "9003": {
+    mode: "Remote",
+    desc: "Tentang pekerjaan ini\nMenguji aplikasi web dan mobile secara manual maupun otomatis."
+  }
+};
+function renderDetail(id) {
+  const d = details[id];
+  document.getElementById("detail").innerHTML =
+    `<a href="https://www.linkedin.com/jobs/view/${id}/">Open</a>` +
+    `<button>${d.mode}</button>` +
+    `<div><h2>Tentang pekerjaan ini</h2><p>${d.desc}</p></div>`;
+}
+setTimeout(() => {
+  document.getElementById("app").innerHTML = `
+    <div role="button" componentkey="job-card-component-ref-9001">
+      <p>Dipilih</p>
+      <p>Backend Engineer</p>
+      <p>PT Satu</p>
+      <p>Jakarta</p>
+      <p>Diposting 2 jam yang lalu</p>
+    </div>
+    <div role="button" componentkey="job-card-component-ref-9002">
+      <p>Data Engineer</p>
+      <p>PT Dua</p>
+      <p>Bandung (Jarak Jauh)</p>
+      <p>Rp 12.000.000 - Rp 18.000.000</p>
+    </div>
+    <div role="button" componentkey="job-card-component-ref-9003">
+      <p>QA Engineer</p>
+      <p>PT Tiga</p>
+      <p>Surabaya</p>
+    </div>`;
+  document.querySelectorAll('[componentkey^="job-card-component-ref-"]').forEach(el => {
+    el.addEventListener("click", () => {
+      const id = el.getAttribute("componentkey").replace("job-card-component-ref-", "");
+      setTimeout(() => renderDetail(id), 120);
+    });
+  });
+}, 250);
+</script>
+</body></html>

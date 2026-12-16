@@ -8,17 +8,27 @@ KerjaRadar API: a standalone service for a Proxmox container. It searches Linked
 
 ## Status
 
-Implementation has not started. Present: `docs/SPEC.md` (source of truth: data model, API contract, limits, implementation plan), `docs/n8n.md` (n8n workflows), and draft Docker runtime files (`Dockerfile`, `docker-compose.yml`, `supervisord.conf`, `entrypoint.sh`, `login.sh`, `.env.example`) that already target the planned `kerjaradar` package. `deploy/` holds the VM installer (`install.sh`) and the git-pull auto-updater (`update.sh` + systemd timer), which rely on `/health` reporting `status`, `version` (`APP_VERSION`), `active_run`, and `login_in_progress`. Keep all files LF (`.gitattributes`). Follow the plan in `docs/SPEC.md` §12 in order.
+Implemented through `docs/SPEC.md` §12 step 9. Step 10 (end-to-end on Proxmox, §13) has not been run. `docs/SPEC.md` is the source of truth for data model, API contract and limits. `deploy/` holds the VM installer (`install.sh`) and the git-pull auto-updater (`update.sh` + systemd timer), which rely on `/health` reporting `status`, `version` (`APP_VERSION`), `active_run`, and `login_in_progress`. Keep all files LF (`.gitattributes`).
 
-Do not invent commands. After scaffolding, add verified commands here, including how to run a single test. Planned:
+## Commands
+
+Run from the repository root with Python 3.12. Local setup: `pip install -r requirements.txt playwright httpx` and `python -m playwright install chromium` (httpx is only for `fastapi.testclient`).
 
 ```bash
-python -m unittest discover -s tests -v
-python -m kerjaradar serve --host 0.0.0.0 --port 8000
-python -m kerjaradar login      # CLI fallback; needs DISPLAY
-python -m kerjaradar check      # headless session check
-docker compose up -d --build
+python -m unittest discover -s tests -v                 # all tests (collector tests start headless Chromium)
+python -m unittest tests.test_runner.StopRuleTests.test_needs_login_stops_the_run -v   # one test
+python -m compileall -q kerjaradar tests
+API_KEY=dev DATA_DIR=./data python -m kerjaradar serve --host 127.0.0.1 --port 8000
+python -m kerjaradar check      # headless session check, prints STATUS=...
+python -m kerjaradar login      # CLI login fallback; needs DISPLAY (login.sh in the container)
+docker compose up -d --build    # on the VM; deploy/update.sh does this with APP_VERSION set
 ```
+
+No lint command exists. `n8n/*.json` have not been imported into a live n8n yet.
+
+## Layout
+
+`kerjaradar/`: `config.py` (env), `store.py` (sole SQLite writer, migrations in `MIGRATIONS`), `urls.py` (search URL builder/validator), `browser.py` (profile lock, `assert_authenticated`, `li_at` cookie-name check), `collector.py` (returns jobs, never writes), `scoring.py` (score-v1 plus `Job`/`Preferences`), `worker.py` (single thread owning all Playwright objects), `runner.py` (gate, admission 409/429, serial execution, stop rules, cancel, recovery), `session.py` (check, login start/finish, login timeout), `callbacks.py` (allowlist, no redirects, retries), `services.py` (wiring), `api.py` (FastAPI, `create_app`), `models.py` (Pydantic requests). Tests use fakes from `tests/helpers.py`; only `tests/test_collector.py` needs Chromium.
 
 ## Invariants
 
