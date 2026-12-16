@@ -1,0 +1,11 @@
+# Dockerfile hanya menyalin file tertentu; ini menjaga konteks build tetap kecil
+# dan memastikan rahasia tidak pernah ikut terkirim ke builder.
+.git
+.env
+.env.*
+!.env.example
+data/
+docs/
+deploy/
+tests/
+**/__pycache__

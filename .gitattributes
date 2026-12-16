@@ -1,0 +1,3 @@
+# Semua file teks memakai LF, juga saat di-checkout di Windows. Skrip shell dan
+# konfigurasi supervisord/systemd rusak di Linux kalau berisi CRLF.
+* text=auto eol=lf

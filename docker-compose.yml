@@ -1,0 +1,31 @@
+services:
+  kerjaradar:
+    build:
+      context: .
+      args:
+        PLAYWRIGHT_VERSION: ${PLAYWRIGHT_VERSION:-1.55.0}
+    image: kerjaradar-browser:latest
+    container_name: kerjaradar
+    # Hostname tetap: Chromium menandai lock profil dengan hostname.
+    hostname: kerjaradar
+    env_file: .env
+    environment:
+      API_KEY: ${API_KEY:?isi API_KEY di file .env}
+      VNC_PASSWORD: ${VNC_PASSWORD:?isi VNC_PASSWORD di file .env}
+      DATA_DIR: /data
+      TZ: ${TZ:-Asia/Jakarta}
+      SCREEN_GEOMETRY: ${SCREEN_GEOMETRY:-1366x900x24}
+      # Diisi deploy/update.sh dengan commit git yang di-deploy; tampil di /health.
+      APP_VERSION: ${APP_VERSION:-dev}
+    volumes:
+      # SQLite + profil browser (berisi sesi login). Jangan dibagikan.
+      - kerjaradar-data:/data
+    ports:
+      # Ganti BIND_IP ke IP LAN container agar tidak terbuka di semua interface.
+      - "${BIND_IP:-0.0.0.0}:6080:6080"   # noVNC (login manual)
+      - "${BIND_IP:-0.0.0.0}:8000:8000"   # KerjaRadar API untuk n8n
+    shm_size: "1gb"
+    restart: unless-stopped
+
+volumes:
+  kerjaradar-data:

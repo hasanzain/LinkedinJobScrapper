@@ -1,0 +1,11 @@
+[Unit]
+Description=KerjaRadar: jadwal auto-update (tiap 5 menit)
+
+[Timer]
+OnActiveSec=1min
+OnBootSec=2min
+OnUnitInactiveSec=5min
+RandomizedDelaySec=30s
+
+[Install]
+WantedBy=timers.target

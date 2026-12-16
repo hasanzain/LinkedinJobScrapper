@@ -1,0 +1,42 @@
+# Rahasia dan data lokal
+.env
+.env.*
+!.env.example
+data/
+
+# Sesi LinkedIn: profil Chromium, cookie, storage state. Jangan pernah di-commit.
+browser-profile/
+**/browser-profile/
+*.browser-profile.lock
+storage_state*.json
+cookies*.json
+*.cookies
+*.har
+
+# Database dan backup lokal
+*.sqlite
+*.sqlite3
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.bak
+backups/
+
+# Log dan artefak debug (bisa memuat isi halaman)
+*.log
+screenshots/
+traces/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Editor/OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
