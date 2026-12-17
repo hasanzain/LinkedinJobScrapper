@@ -1,3 +1,3 @@
-# playwright is installed separately in the Dockerfile, pinned to PLAYWRIGHT_VERSION (matches the base image).
+# playwright is installed separately in the Dockerfile, pinned to PLAYWRIGHT_VERSION (also used by .env.example and docker-compose.yml).
 fastapi==0.139.0
 uvicorn==0.50.0

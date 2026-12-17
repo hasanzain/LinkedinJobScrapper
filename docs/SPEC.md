@@ -44,7 +44,7 @@ Proses di dalam container dijalankan oleh supervisord: Xvfb, fluxbox, x11vnc, we
 | API | FastAPI + uvicorn | Validasi body, OpenAPI otomatis di `/docs` yang memudahkan konfigurasi node HTTP n8n |
 | Data | SQLite (WAL), stdlib `sqlite3` | Cukup untuk satu pengguna, tanpa server DB |
 | Test | `unittest` (stdlib) dan `fastapi.testclient` | |
-| Base image | `mcr.microsoft.com/playwright/python:v<versi>-noble` | Chromium dan dependensinya sudah ada |
+| Base image | `python:3.12-slim-bookworm` | Hanya Chromium yang dipasang (`playwright install --with-deps chromium`), tanpa Firefox dan WebKit |
 
 ## 4. Konsep data
 
@@ -352,7 +352,7 @@ Aturan lain:
 | `TZ` | | `Asia/Jakarta` | Hanya untuk log. Data tetap disimpan dalam UTC |
 | `MAX_RESULTS`, `MAX_DETAIL_PAGES`, `SEARCH_TIMEOUT_SECONDS`, `MAX_SEARCHES_PER_RUN`, `MIN_RUN_INTERVAL_MINUTES` | | lihat §8 | |
 | `LOGIN_TIMEOUT_MINUTES` | | `15` | Browser login manual ditutup otomatis setelah selang ini, supaya run tidak terblokir selamanya |
-| `PLAYWRIGHT_VERSION` | | `1.55.0` | Tag image saat build |
+| `PLAYWRIGHT_VERSION` | | `1.55.0` | Versi paket Playwright saat build |
 | `APP_VERSION` | | `dev` | Diisi `deploy/update.sh` dengan commit git pendek. Dikembalikan di `/health` sebagai `version`. Jangan diisi di `.env` |
 
 ## 10. Struktur proyek (target)
